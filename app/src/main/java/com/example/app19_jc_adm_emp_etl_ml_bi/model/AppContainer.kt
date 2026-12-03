@@ -2,6 +2,7 @@ package com.example.app19_jc_adm_emp_etl_ml_bi.model
 
 import android.content.Context
 import com.example.app19_jc_adm_emp_etl_ml_bi.model.local.AppDatabase
+import com.example.app19_jc_adm_emp_etl_ml_bi.model.local.ImagenCompresor
 import com.example.app19_jc_adm_emp_etl_ml_bi.model.local.SessionManager
 import com.example.app19_jc_adm_emp_etl_ml_bi.model.local.dao.OperacionPendienteDao
 import com.example.app19_jc_adm_emp_etl_ml_bi.model.remote.ApiService
@@ -24,7 +25,9 @@ class AppContainer(private val context: Context) {
     // ── Repositorios (by lazy = se crean recién cuando alguien los usa) ──
     val authRepository by lazy { AuthRepository(apiService, sessionManager) }
     val pedidoRepository by lazy { PedidoRepository(apiService, database.pedidoDao()) }
-    val productoRepository by lazy { ProductoRepository(apiService, database.productoDao()) }
+    val productoRepository by lazy {
+        ProductoRepository(apiService, database.productoDao(), ImagenCompresor(context))
+    }
     val pagoRepository by lazy { PagoRepository(apiService) }
     val mlRepository by lazy { MlRepository(apiService) }
     val analiticaRepository by lazy { AnaliticaRepository(apiService) }

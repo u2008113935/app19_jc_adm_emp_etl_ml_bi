@@ -82,6 +82,8 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.core)   // íconos de la barra inferior
     implementation(libs.zxing.core)                             // dibuja el QR de Banco Andino
 
+    implementation(libs.coil.compose)                           // muestra las fotos de los productos
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

@@ -25,18 +25,24 @@ data class ProductoFormUiState(
     val categoria: String = "TORTAS",
     val precio: String = "",                 // texto: así el usuario puede escribir "12."
     val activo: Boolean = true,
+    val imagenUrl: String? = null,           // foto que ya está en el servidor
+    val fotoNueva: String? = null,           // foto recién tomada o elegida (content://...)
     val guardando: Boolean = false,
+    val subiendoFoto: Boolean = false,
     val error: String? = null,
     val guardado: Boolean = false            // true → volver a la lista
-)
+) {
+    // Lo que se muestra en la vista previa: primero la nueva, si no la del servidor
+    val fotoVisible: String? get() = fotoNueva ?: imagenUrl
+}
 
 class ProductoFormViewModel(
     savedStateHandle: SavedStateHandle,
     private val repo: ProductoRepository
 ) : ViewModel() {
 
-    // -1 = producto nuevo
-    private val productoId: Int? = savedStateHandle.get<Int>("id")?.takeIf { it > 0 }
+    // -1 = producto nuevo. Es var: al crear el producto pasa a tener id (lo necesita la foto)
+    private var productoId: Int? = savedStateHandle.get<Int>("id")?.takeIf { it > 0 }
 
     private val _uiState = MutableStateFlow(ProductoFormUiState(esNuevo = productoId == null))
     val uiState: StateFlow<ProductoFormUiState> = _uiState.asStateFlow()
@@ -47,7 +53,10 @@ class ProductoFormViewModel(
             viewModelScope.launch {
                 repo.buscarPorId(id)?.let { p ->
                     _uiState.update {
-                        it.copy(nombre = p.nombre, categoria = p.categoria, precio = p.precio.toString(), activo = p.activo)
+                        it.copy(
+                            nombre = p.nombre, categoria = p.categoria, precio = p.precio.toString(),
+                            activo = p.activo, imagenUrl = p.imagenUrl
+                        )
                     }
                 }
             }
@@ -59,6 +68,11 @@ class ProductoFormViewModel(
     fun onPrecio(valor: String) = _uiState.update { it.copy(precio = valor.replace(',', '.'), error = null) }
     fun onActivo(valor: Boolean) = _uiState.update { it.copy(activo = valor) }
 
+    // La pantalla avisa que el admin tomó o eligió una foto
+    fun onFotoElegida(uri: String) = _uiState.update { it.copy(fotoNueva = uri, error = null) }
+    fun quitarFotoNueva() = _uiState.update { it.copy(fotoNueva = null) }
+
+    // 1) guarda los datos  2) si hay foto nueva, la sube  3) vuelve a la lista
     fun guardar() {
         val s = _uiState.value
         val precio = s.precio.toDoubleOrNull()
@@ -68,9 +82,32 @@ class ProductoFormViewModel(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(guardando = true, error = null) }
-            repo.guardar(productoId, ProductoRequest(s.nombre.trim(), s.categoria, precio!!, s.activo))
-                .onSuccess { _uiState.update { it.copy(guardando = false, guardado = true) } }
-                .onFailure { e -> _uiState.update { it.copy(guardando = false, error = mensajeDeError(e)) } }
+
+            val resultado = repo.guardar(productoId, ProductoRequest(s.nombre.trim(), s.categoria, precio!!, s.activo))
+            val id = resultado.getOrElse { e ->
+                _uiState.update { it.copy(guardando = false, error = mensajeDeError(e)) }
+                return@launch
+            }
+            productoId = id                                  // si era nuevo, ya existe
+
+            val foto = s.fotoNueva
+            if (foto == null) {
+                _uiState.update { it.copy(guardando = false, guardado = true) }
+                return@launch
+            }
+
+            _uiState.update { it.copy(esNuevo = false, subiendoFoto = true) }
+            repo.subirImagen(id, foto)
+                .onSuccess { _uiState.update { it.copy(guardando = false, subiendoFoto = false, guardado = true) } }
+                .onFailure { e ->
+                    // Los datos ya se guardaron: solo falló la foto. "Guardar" de nuevo reintenta.
+                    _uiState.update {
+                        it.copy(
+                            guardando = false, subiendoFoto = false,
+                            error = "Producto guardado, pero la foto no se subió: ${mensajeDeError(e)}"
+                        )
+                    }
+                }
         }
     }
 

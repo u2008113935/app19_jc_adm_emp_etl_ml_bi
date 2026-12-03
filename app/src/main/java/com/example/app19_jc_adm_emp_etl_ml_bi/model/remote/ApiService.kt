@@ -1,11 +1,14 @@
 package com.example.app19_jc_adm_emp_etl_ml_bi.model.remote
 
 import com.example.app19_jc_adm_emp_etl_ml_bi.model.remote.dto.*
+import okhttp3.MultipartBody
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -25,6 +28,11 @@ interface ApiService {
 
     @PUT("api/productos/{id}")
     suspend fun actualizarProducto(@Path("id") id: Int, @Body request: ProductoRequest): ProductoDto
+
+    // Foto del producto: multipart con el campo "imagen" (la API la sube a Neon Object Storage)
+    @Multipart
+    @POST("api/productos/{id}/imagen")
+    suspend fun subirImagenProducto(@Path("id") id: Int, @Part imagen: MultipartBody.Part): ProductoDto
 
     // ── Pedidos (WhatsApp, mostrador, web y app cliente) ──
     @GET("api/pedidos")
